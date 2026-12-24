@@ -2,8 +2,8 @@
 
 Backend for a food delivery service: it takes orders, finds the nearest free rider within seconds, and lets the customer watch the rider move with a live ETA. There is no frontend; the API is the product, and `/docs` lets you try it from a browser.
 
-- **Live API:** _added after deployment_
-- **API docs:** `/docs` on the live link
+- **Live API:** https://tomato-live-82wn.onrender.com
+- **API docs:** https://tomato-live-82wn.onrender.com/docs
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Exact request and response rules:** [CONTRACT.md](CONTRACT.md)
 - **Module-by-module guide in plain language:** [docs/STUDY-GUIDE.md](docs/STUDY-GUIDE.md)
