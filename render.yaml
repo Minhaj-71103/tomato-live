@@ -1,0 +1,21 @@
+# Render Blueprint: creates the service from this file. Secrets are typed into Render, never stored here.
+services:
+  - type: web
+    name: tomato-live
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: DATABASE_URL # the Postgres connection string; Render asks for it
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: WEBHOOK_SECRET # published in the brief, so the evaluator can sign events
+        value: whsec_aiopen_r2_test
+      - key: EVAL_MODE
+        value: "true"
+      - key: DEMO_ACCOUNTS
+        value: "true"
+      - key: DATABASE_POOL
+        value: "10"

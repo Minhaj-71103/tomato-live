@@ -12,6 +12,7 @@ import { evalRoutes } from './evalhook/routes.js';
 import { opsRoutes } from './ops/routes.js';
 import { orderRoutes } from './orders/routes.js';
 import { paymentRoutes } from './payments/routes.js';
+import { restaurantRoutes } from './restaurants/routes.js';
 import { riderRoutes } from './riders/routes.js';
 import { supportRoutes } from './support/routes.js';
 import { trackingRoutes } from './tracking/routes.js';
@@ -20,14 +21,13 @@ function create() {
   return Fastify({
     trustProxy: true, // hosting platforms sit in front, so the client's address is in X-Forwarded-For
     bodyLimit: 256 * 1024,
+    disableRequestLogging: true, // two lines per ping would drown the log; failures are still logged
     genReqId: () => randomUUID(),
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allErrors: true } },
     logger: {
       level: config.logLevel,
-      serializers: {
-        // Tracking accepts ?token=, which must not end up in logs.
-        req: (r) => ({ method: r.method, url: r.url?.replace(/([?&]token=)[^&]*/, '$1***') }),
-      },
+      // Tracking accepts ?token=, which must not end up in logs.
+      serializers: { req: (r) => ({ method: r.method, url: r.url?.split('?')[0] }) },
     },
   }).withTypeProvider<TypeBoxTypeProvider>();
 }
@@ -84,6 +84,7 @@ export async function buildApp(): Promise<App> {
 
   await app.register(authRoutes);
   await app.register(orderRoutes);
+  await app.register(restaurantRoutes);
   await app.register(riderRoutes);
   await app.register(trackingRoutes);
   await app.register(paymentRoutes);

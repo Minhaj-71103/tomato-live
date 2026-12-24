@@ -26,8 +26,8 @@ export async function recordPing(riderId: string, p: Point, at = Date.now()): Pr
     .geoadd(GEO, p.lng, p.lat, riderId)
     .zadd(SEEN, at, riderId)
     .hset(LOC, riderId, `${p.lat},${p.lng},${at}`)
+    .publish(channels.rider(riderId), '{"type":"location"}')
     .exec();
-  await publish(channels.rider(riderId), { type: 'location' });
 }
 
 const staleBefore = () => Date.now() - config.riderOfflineSeconds * 1000;
@@ -50,7 +50,7 @@ export async function nearbyRiders(p: Point, radiusM: number): Promise<NearbyRid
     GEO, 'FROMLONLAT', p.lng, p.lat, 'BYRADIUS', radiusM, 'm', 'ASC', 'COUNT', 1000, 'WITHDIST',
   )) as [string, string][];
   if (!hits.length) return [];
-  // The sweeper removes silent riders every couple of seconds. Checking the ping time here too
+  // The sweeper removes silent riders every few seconds. Checking the ping time here too
   // means a rider is never offered work after the offline deadline, however late the sweep is.
   const seen = await redis.zmscore(SEEN, ...hits.map(([id]) => id));
   const cutoff = staleBefore();

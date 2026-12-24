@@ -12,7 +12,9 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "evaluate": "node scripts/evaluate.mjs",
+    "simulate": "node scripts/simulate.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

@@ -2,7 +2,7 @@ import { createHmac, randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, expect } from 'vitest';
 import { buildApp } from '../src/app.js';
-import { seedAdmin } from '../src/auth/routes.js';
+import { seedAccounts } from '../src/auth/seed.js';
 import { config } from '../src/core/config.js';
 import { migrate, pool } from '../src/core/db.js';
 import type { Point } from '../src/core/geo.js';
@@ -23,7 +23,7 @@ export function useServer({ worker = true } = {}) {
   let stop: () => Promise<void>;
   beforeAll(async () => {
     await migrate();
-    await seedAdmin();
+    await seedAccounts();
     const app = await buildApp();
     await app.listen({ port: 0, host: '127.0.0.1' });
     base = `http://127.0.0.1:${(app.server.address() as AddressInfo).port}`;

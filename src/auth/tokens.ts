@@ -30,11 +30,20 @@ export const signToken = (actor: Actor) =>
     .setExpirationTime('7d')
     .sign(key);
 
+/** Riders send the same token every few seconds, so a signature already checked is remembered until it expires. */
+const verified = new Map<string, { actor: Actor; expiresAt: number }>();
+const MAX_VERIFIED = 10_000;
+
 export async function verifyToken(token: string): Promise<Actor> {
+  const known = verified.get(token);
+  if (known && known.expiresAt > Date.now()) return known.actor;
   try {
-    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'], issuer: ISSUER });
+    const { payload } = await jwtVerify(token, key, { algorithms: ['HS256'], issuer: ISSUER, requiredClaims: ['exp'] });
     if (payload.sub && isUuid(payload.sub) && ROLES.includes(payload.role as string)) {
-      return { id: payload.sub, role: payload.role as Role };
+      const actor = { id: payload.sub, role: payload.role as Role };
+      if (verified.size >= MAX_VERIFIED) verified.clear();
+      verified.set(token, { actor, expiresAt: payload.exp! * 1000 });
+      return actor;
     }
   } catch {
     // Falls through: expired, tampered and malformed tokens all get the same answer.

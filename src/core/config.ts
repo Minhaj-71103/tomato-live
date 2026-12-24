@@ -31,6 +31,7 @@ export const config = {
   webhookSecret: secret('WEBHOOK_SECRET', 'whsec_aiopen_r2_test'),
   webhookToleranceSeconds: 300,
   evalMode: flag('EVAL_MODE'),
+  demoAccounts: flag('DEMO_ACCOUNTS'),
   rateLimitEnabled: process.env.RATE_LIMIT !== 'off',
   // Test scripts register many accounts from one address, so eval mode is roomier.
   authRatePerMinute: int('AUTH_RATE_PER_MINUTE', flag('EVAL_MODE') ? 600 : 30),

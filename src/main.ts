@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { seedAdmin } from './auth/routes.js';
+import { seedAccounts } from './auth/seed.js';
 import { config } from './core/config.js';
 import { migrate, pool } from './core/db.js';
 import { redis } from './core/redis.js';
@@ -7,7 +7,7 @@ import { closeQueue, startWorker } from './dispatch/queue.js';
 import { hub } from './tracking/hub.js';
 
 await migrate();
-await seedAdmin();
+await seedAccounts();
 
 // One deployable. PROCESS_ROLE=api or worker runs the two halves as separate processes when load grows.
 const worker = config.role === 'api' ? null : startWorker();

@@ -97,6 +97,19 @@ describe('orders', () => {
   });
 });
 
+describe('menus', () => {
+  it("charges the restaurant's price, not the one the customer sends", async () => {
+    const a = await actors(somewhere(), { restaurants: 2 });
+    const [r, other] = a.restaurants;
+    const menu = { items: [{ name: 'Paneer Pizza', price: 199.5 }] };
+    expect((await call('PUT', `/api/restaurants/${other!.id}/menu`, r, menu)).status).toBe(403);
+    expect((await call('PUT', `/api/restaurants/${r!.id}/menu`, r, menu)).status).toBe(200);
+    expect((await call('GET', `/api/restaurants/${r!.id}/menu`, a.customers[0])).body.items[0]).toMatchObject(menu.items[0]!);
+    const res = await place(a.customers[0]!, r!, { items: [{ name: 'paneer pizza', price: 1, quantity: 2 }] });
+    expect(res.body.total).toBe(399);
+  });
+});
+
 describe('payment webhook', () => {
   it('rejects forged, tampered and old events and changes nothing', async () => {
     const a = await actors(somewhere(), {});

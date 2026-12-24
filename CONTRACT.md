@@ -71,6 +71,9 @@ Body `{"status": "ACCEPTED", "reason"?: "..."}`. Returns 200 with the order.
 - Admin may also perform any legal forward step.
 - Cancelling a paid order sets `payment_status` to `REFUND_PENDING`. Cancelling a READY order withdraws its offer and frees the rider.
 
+## Restaurants
+`GET /api/restaurants`, `GET /api/restaurants/:id/menu`, and `PUT /api/restaurants/:id/menu` with `{"items": [{"name","price"}]}` (that restaurant only).
+
 ## Riders
 ### `POST /api/riders/:id/location` [brief] (that rider)
 Body `{"lat": -85..85, "lng": -180..180}`. Returns 200 `{"ok": true, "online": true, "recorded_at"}`. 60 seconds of silence means offline.

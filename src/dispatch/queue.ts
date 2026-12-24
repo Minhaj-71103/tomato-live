@@ -53,7 +53,7 @@ export function startWorker(): { stop: () => Promise<void> } {
   const stopSweeper = every(1000, 'dispatch sweep', async () => {
     for (const id of await claimDueOrders()) await enqueueDispatch(id);
   });
-  const stopOffline = every(2000, 'offline sweep', sweepOffline);
+  const stopOffline = every(5000, 'offline sweep', sweepOffline);
 
   return {
     async stop() {

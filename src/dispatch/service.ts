@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import type { Actor } from '../auth/tokens.js';
+import { batched } from '../core/batch.js';
 import { config } from '../core/config.js';
 import { pool, tx } from '../core/db.js';
 import { conflict, notFound, requireId } from '../core/errors.js';
@@ -184,14 +185,22 @@ export async function rejectOffer(rider: Actor, offerId: string): Promise<void> 
   if (orderId) await enqueueDispatch(orderId);
 }
 
+type OfferedOrder = OrderRow & { offered_to: string; offer_id: string; expires_at: Date; distance_m: number; batched_with: string | null };
+
+/** Every rider's app polls this, so polls that arrive together share one query. */
+const offersByRider = batched(async (riderIds) => {
+  const { rows } = await pool.query<OfferedOrder>({
+    name: 'live-offers',
+    text: `SELECT o.*, f.rider_id AS offered_to, f.id AS offer_id, f.expires_at, f.distance_m, f.batched_with
+           FROM offers f JOIN orders o ON o.id = f.order_id
+           WHERE f.rider_id = ANY($1::uuid[]) AND f.status = 'PENDING' AND f.expires_at > now() ORDER BY f.created_at`,
+    values: [riderIds],
+  });
+  return Map.groupBy(rows, (r) => r.offered_to);
+});
+
 export async function liveOffers(riderId: string) {
-  const { rows } = await pool.query<OrderRow & { offer_id: string; expires_at: Date; distance_m: number; batched_with: string | null }>(
-    `SELECT o.*, f.id AS offer_id, f.expires_at, f.distance_m, f.batched_with
-     FROM offers f JOIN orders o ON o.id = f.order_id
-     WHERE f.rider_id = $1 AND f.status = 'PENDING' AND f.expires_at > now() ORDER BY f.created_at`,
-    [riderId],
-  );
-  return rows.map((r) => ({
+  return ((await offersByRider(riderId)) ?? []).map((r) => ({
     offer_id: r.offer_id,
     order_id: r.id,
     expires_at: r.expires_at,

@@ -8,15 +8,6 @@ import { consume, limitByIp } from '../core/rateLimit.js';
 import { PointSchema } from '../core/schemas.js';
 import { hashPassword, passwordMatches, type Role, signToken } from './tokens.js';
 
-export async function seedAdmin(): Promise<void> {
-  if (!config.adminEmail || !config.adminPassword) return;
-  await pool.query(
-    `INSERT INTO users (id, role, name, email, password_hash) VALUES ($1, 'admin', 'Admin', lower($2), $3)
-     ON CONFLICT (email) DO UPDATE SET password_hash = EXCLUDED.password_hash WHERE users.role = 'admin'`,
-    [randomUUID(), config.adminEmail, await hashPassword(config.adminPassword)],
-  );
-}
-
 export async function authRoutes(app: App) {
   const Email = Type.String({ minLength: 3, maxLength: 200, pattern: '^[^@\\s]+@[^@\\s]+$' });
 
@@ -73,7 +64,7 @@ export async function authRoutes(app: App) {
     },
     async (req, reply) => {
       // Per account as well: an attacker can change address, but not the account being guessed.
-      await consume(req.body.email.toLowerCase(), 'login', 20, reply);
+      consume(req.body.email.toLowerCase(), 'login', 20, reply);
       const { rows } = await pool.query<{ id: string; role: Role; password_hash: string | null }>(
         'SELECT id, role, password_hash FROM users WHERE email = lower($1)',
         [req.body.email],
