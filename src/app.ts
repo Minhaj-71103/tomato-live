@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
 import type { TypeBoxTypeProvider } from '@fastify/type-provider-typebox';
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, LogController } from 'fastify';
 import { authRoutes } from './auth/routes.js';
 import { config } from './core/config.js';
 import { pool } from './core/db.js';
@@ -21,7 +21,7 @@ function create() {
   return Fastify({
     trustProxy: true, // hosting platforms sit in front, so the client's address is in X-Forwarded-For
     bodyLimit: 256 * 1024,
-    disableRequestLogging: true, // two lines per ping would drown the log; failures are still logged
+    logController: new LogController({ disableRequestLogging: true }), // two lines per ping would drown the log; failures are still logged
     genReqId: () => randomUUID(),
     ajv: { customOptions: { coerceTypes: false, removeAdditional: false, allErrors: true } },
     logger: {

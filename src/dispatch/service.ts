@@ -54,9 +54,13 @@ interface Candidate extends NearbyRider {
   batchedWith: string | null;
 }
 
+/** How much farther than the nearest free rider a batching rider may be. */
+const BATCH_EXTRA_M = 500;
+
 /**
- * Nearest first, with one exception: a rider already on the way to collect an order that shares
- * this one's route goes to the front, so one trip serves both customers.
+ * Nearest first, with one exception: a rider about to collect an order that shares this one's
+ * route goes to the front, so one trip serves both customers. That rider must be about as near as
+ * the nearest free one; otherwise the saved trip would cost this customer a longer wait.
  */
 async function rankCandidates(c: PoolClient, order: OrderRow, nearby: NearbyRider[]): Promise<Candidate[]> {
   if (!nearby.length) return [];
@@ -73,57 +77,81 @@ async function rankCandidates(c: PoolClient, order: OrderRow, nearby: NearbyRide
   const partner = new Map<string, string>();
   for (const other of carrying) if (sharesRoute(order, other)) partner.set(other.rider_id!, other.id);
 
-  const ranked = nearby.filter((r) => freeIds.has(r.id)).map((r) => ({ ...r, batchedWith: partner.get(r.id) ?? null }));
+  const available = nearby.filter((r) => freeIds.has(r.id));
+  const limit = (available[0]?.distanceM ?? 0) + BATCH_EXTRA_M;
+  const ranked = available.map((r) => ({ ...r, batchedWith: r.distanceM <= limit ? (partner.get(r.id) ?? null) : null }));
   return [...ranked.filter((r) => r.batchedWith), ...ranked.filter((r) => !r.batchedWith)];
+}
+
+/** First half of a hand-over: close the unanswered offer and free that rider. */
+async function closeExpiredOffer(orderId: string): Promise<void> {
+  await tx(async (c) => {
+    await lockOrder(c, orderId);
+    const { rows } = await c.query<OfferRow>(`SELECT ${OFFER_COLUMNS} FROM offers WHERE order_id = $1 AND status = 'PENDING'`, [orderId]);
+    if (rows[0]?.expired) await closeOffer(c, rows[0], 'EXPIRED');
+  });
+}
+
+type OfferResult = 'offered' | 'nothing-due' | 'nobody-free' | 'slot-taken';
+
+/** Second half: reserve the best free rider and store the offer. */
+async function offerToNext(orderId: string, nearby: NearbyRider[]): Promise<OfferResult> {
+  return tx(async (c) => {
+    const order = await lockOrder(c, orderId);
+    if (!order || order.status !== 'READY' || order.rider_id) return 'nothing-due';
+    const { rowCount: alreadyOffered } = await c.query(`SELECT 1 FROM offers WHERE order_id = $1 AND status = 'PENDING'`, [orderId]);
+    if (alreadyOffered) return 'nothing-due';
+
+    const [rider] = await rankCandidates(c, order, nearby);
+    if (!rider) {
+      // Nobody left to ask. Try again shortly, and let riders who passed earlier be asked again.
+      await c.query(
+        `UPDATE orders SET next_dispatch_at = clock_timestamp() + make_interval(secs => $2),
+           dispatch_round = dispatch_round + (EXISTS (SELECT 1 FROM offers WHERE order_id = $1 AND round = dispatch_round))::int
+         WHERE id = $1`,
+        [orderId, config.dispatchRetrySeconds],
+      );
+      return 'nobody-free';
+    }
+
+    const reserved = await c.query('UPDATE riders SET load = load + 1 WHERE id = $1 AND load < capacity', [rider.id]);
+    if (!reserved.rowCount) return 'slot-taken';
+    const id = randomUUID();
+    await c.query(
+      `INSERT INTO offers (id, order_id, rider_id, round, distance_m, batched_with, expires_at)
+       VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp() + make_interval(secs => $7))`,
+      [id, orderId, rider.id, order.dispatch_round, rider.distanceM, rider.batchedWith, config.offerTtlSeconds],
+    );
+    // Backstop for the timeout job: the sweeper picks the order up if that job is ever lost.
+    await c.query(`UPDATE orders SET next_dispatch_at = clock_timestamp() + make_interval(secs => $2) WHERE id = $1`, [
+      orderId, config.offerTtlSeconds + 2,
+    ]);
+    await logEvent(c, orderId, 'OFFERED', null, { offer_id: id, rider_id: rider.id, distance_m: rider.distanceM, batched_with: rider.batchedWith });
+    return 'offered';
+  });
 }
 
 /**
  * One dispatch step. Safe to run any number of times, in parallel, for the same order: it looks at
  * the current state under the order lock and does whatever is due, or nothing.
+ *
+ * No transaction here ever touches two riders. When many offers expire together, orders swap
+ * riders with each other, and transactions holding one rider while waiting for another would
+ * deadlock. If the process dies between two transactions, next_dispatch_at brings the order back.
  */
 export async function dispatchStep(orderId: string): Promise<void> {
   const before = await findOrder(orderId);
   if (!before || before.status !== 'READY' || before.rider_id) return;
   const nearby = await nearbyRiders(pickupOf(before), config.dispatchRadiusM); // Redis call, so before taking locks
 
-  const offerId = await tx(async (c) => {
-    const order = await lockOrder(c, orderId);
-    if (!order || order.status !== 'READY' || order.rider_id) return null;
+  await closeExpiredOffer(orderId);
+  let result: OfferResult;
+  do {
+    result = await offerToNext(orderId, nearby);
+  } while (result === 'slot-taken'); // another order got that slot first, so rank again without that rider
 
-    const { rows } = await c.query<OfferRow>(`SELECT ${OFFER_COLUMNS} FROM offers WHERE order_id = $1 AND status = 'PENDING'`, [orderId]);
-    const live = rows[0];
-    if (live && !live.expired) return null;
-    if (live) await closeOffer(c, live, 'EXPIRED');
-
-    for (const rider of await rankCandidates(c, order, nearby)) {
-      const reserved = await c.query('UPDATE riders SET load = load + 1 WHERE id = $1 AND load < capacity', [rider.id]);
-      if (!reserved.rowCount) continue; // another order took the last slot a moment ago
-      const id = randomUUID();
-      await c.query(
-        `INSERT INTO offers (id, order_id, rider_id, round, distance_m, batched_with, expires_at)
-         VALUES ($1, $2, $3, $4, $5, $6, clock_timestamp() + make_interval(secs => $7))`,
-        [id, orderId, rider.id, order.dispatch_round, rider.distanceM, rider.batchedWith, config.offerTtlSeconds],
-      );
-      // Backstop for the timeout job: the sweeper picks the order up if that job is ever lost.
-      await c.query(`UPDATE orders SET next_dispatch_at = clock_timestamp() + make_interval(secs => $2) WHERE id = $1`, [
-        orderId, config.offerTtlSeconds + 2,
-      ]);
-      await logEvent(c, orderId, 'OFFERED', null, { offer_id: id, rider_id: rider.id, distance_m: rider.distanceM, batched_with: rider.batchedWith });
-      return id;
-    }
-
-    // Nobody left to ask. Try again shortly, and let riders who passed earlier be asked again.
-    await c.query(
-      `UPDATE orders SET next_dispatch_at = clock_timestamp() + make_interval(secs => $2),
-         dispatch_round = dispatch_round + (EXISTS (SELECT 1 FROM offers WHERE order_id = $1 AND round = dispatch_round))::int
-       WHERE id = $1`,
-      [orderId, config.dispatchRetrySeconds],
-    );
-    return null;
-  });
-
-  if (offerId) await enqueueOfferTimeout(orderId);
-  await publish(channels.order(orderId), { type: 'dispatch' });
+  if (result === 'offered') await enqueueOfferTimeout(orderId);
+  if (result !== 'nothing-due') await publish(channels.order(orderId), { type: 'dispatch' });
 }
 
 /** Orders whose next step is overdue. The UPDATE claims them, so parallel sweepers do not repeat work. */

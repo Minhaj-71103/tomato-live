@@ -24,12 +24,15 @@ export function sign(raw, secret, t = Math.floor(Date.now() / 1000)) {
 
 export class Api {
   constructor(base, { secret = 'whsec_aiopen_r2_test', timeoutMs = 15000 } = {}) {
-    this.base = base.replace(/\/+$/, '');
+    // Several comma-separated servers are treated as one service, like a load balancer would.
+    this.bases = base.split(',').map((b) => b.trim().replace(/\/+$/, ''));
     this.secret = secret;
     this.timeoutMs = timeoutMs;
     this.errors = []; // every 4xx body seen, for the "one error format" check
     this.serverErrors = []; // every 5xx seen, for the "never 500" check
   }
+
+  get base() { return this.bases[Math.floor(Math.random() * this.bases.length)]; }
 
   async call(method, path, { token, body, raw, headers = {} } = {}) {
     const h = { ...headers };

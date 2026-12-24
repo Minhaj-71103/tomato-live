@@ -85,10 +85,17 @@ Results on a 4-core machine:
 
 | Check | Result |
 |---|---|
-| Automated tests | 37 of 37 pass |
+| Automated tests | 39 of 39 pass |
 | Black-box evaluation | 45 of 45 pass |
 | 300 orders, 100 riders, 2 minutes | 300 delivered, 0 double assignments, 0 over capacity |
 | READY to offer visible to the rider | median 0.5 s, 95% within 1.7 s (riders poll once a second) |
+
+**Server size matters for speed, not for correctness.** The same 300-order test in a container limited to each size:
+
+| Size | Orders completed | Double assignments | READY to offer, median |
+|---|---|---|---|
+| 0.1 CPU (Render free) | 299 after 220 seconds, when the run was stopped | 0 | 47 s |
+| 0.5 CPU (Render's smallest paid plan) | 300 after 163 seconds | 0 | 0.6 s |
 
 ## Live tracking
 

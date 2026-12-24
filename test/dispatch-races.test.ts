@@ -105,6 +105,22 @@ describe('dispatch under concurrency', () => {
     await expectIntegrity();
   });
 
+  it('hands over many orders at once without deadlocks when every offer expires together', async () => {
+    const deadlocks = async () => {
+      await sleep(1200); // Postgres publishes its statistics about once a second
+      return Number((await pool.query('SELECT deadlocks FROM pg_stat_database WHERE datname = current_database()')).rows[0].deadlocks);
+    };
+    const before = await deadlocks();
+    const a = await actors(somewhere(), { riders: 20, rider_capacity: 2 });
+    const ids = await Promise.all(range(40).map(() => readyOrder(a.customers[0]!, a.restaurants[0]!)));
+    await until('two rounds of expiry', async () => {
+      const { rows } = await pool.query(`SELECT count(*)::int AS n FROM offers WHERE order_id = ANY($1) AND status = 'EXPIRED'`, [ids]);
+      return rows[0].n >= 80;
+    }, 15_000);
+    expect(await deadlocks()).toBe(before);
+    await expectIntegrity();
+  });
+
   it('recovers an order whose queue job was lost', async () => {
     const a = await actors(somewhere(), { riders: 1 });
     const { body } = await place(a.customers[0]!, a.restaurants[0]!);

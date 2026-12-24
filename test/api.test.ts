@@ -195,6 +195,22 @@ describe('riders', () => {
   });
 });
 
+describe('batching never sends for a rider who is far away', () => {
+  it('prefers a free rider next door to a distant one going to the same restaurant', async () => {
+    const near = somewhere();
+    const a = await actors(near, { riders: 2 });
+    const [distant, nextDoor] = a.riders;
+    const drop = { drop: offsetPoint(near, 3000, 90) };
+    await ping(distant!, offsetPoint(near, 100, 0));
+    const first = await readyOrder(a.customers[0]!, a.restaurants[0]!, drop);
+    await accept(distant!, (await offerFor(distant!, first)).offer_id);
+    await ping(distant!, offsetPoint(near, 6500, 0));
+    await ping(nextDoor!, offsetPoint(near, 50, 0));
+    const second = await readyOrder(a.customers[0]!, a.restaurants[0]!, drop);
+    expect((await offerFor(nextDoor!, second, 1500)).batched_with).toBeNull();
+  });
+});
+
 describe('tracking', () => {
   async function track(id: string, token: string) {
     const events: any[] = [];

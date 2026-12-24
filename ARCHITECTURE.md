@@ -83,7 +83,7 @@ Three layers. Each would be enough for most cases; together they cover mistakes 
 2. **Reserve before asking.** Making an offer runs `UPDATE riders SET load = load + 1 WHERE id = … AND load < capacity`. If two orders race for a rider's last slot, exactly one update succeeds and the other order moves to the next rider. The slot is held while the rider decides, so accepting can never push them over capacity.
 3. **The database refuses.** Unique indexes and the `CHECK` make a second winner or an overloaded rider impossible to store, even if the code above had a bug.
 
-Transactions always lock in the order order → offer → rider, so they cannot deadlock.
+Transactions lock one order, then its offer, then at most one rider. An order that moves from one rider to the next does so in two transactions, because a load test showed that holding both riders at once lets crossing hand-overs deadlock.
 
 ### 2. What happens when a rider accepts after the timeout?
 
@@ -103,7 +103,7 @@ They get `409 OFFER_EXPIRED`, and nothing changes. The check compares `expires_a
 
 **Lost jobs.** Each waiting order also stores `next_dispatch_at`. A sweeper picks up anything overdue every second. This covers a crash between the commit and the queue, a wiped Redis, and the free host going to sleep. Running a step twice is harmless, because it reads the current state under the lock and does only what is due.
 
-**Batching.** Before going by distance, the worker checks for a rider already on the way to collect an order from the same place (within 300 m) whose drop is on the same route: the later customer's trip may grow by at most 30%. Such a rider is asked first. `GET /api/riders/:id/route` shows the combined trip.
+**Batching.** Before going by distance, the worker checks for a rider already on the way to collect an order from the same place (within 300 m) whose drop is on the same route: the farther drop may be at most 30% longer than going there directly. Such a rider is asked first, but only if they are at most 500 m farther from the restaurant than the nearest free rider, so nobody waits long for the saving. `GET /api/riders/:id/route` shows the combined trip.
 
 ## Tracking and ETA
 

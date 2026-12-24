@@ -49,6 +49,10 @@ Think of a wedding caterer with one manager who writes everything in a register.
 
 *Where:* `recordPing` in `src/riders/locations.ts`.
 
+### A true story worth telling: the bug that testing found
+
+The first version handed an order from rider A to rider B in one transaction, holding both riders' records. When 40 offers expired together, one order held A and waited for B while another held B and waited for A. Neither could move: a **deadlock**. Postgres noticed and cancelled one of them, so nothing was ever assigned wrongly, but some orders waited longer. The fix: free A first, finish, then reserve B. `hands over many orders at once` in `test/dispatch-races.test.ts` checks that it stays fixed.
+
 ## Module by module
 
 ### `src/orders/`: orders and their life
@@ -61,7 +65,7 @@ Think of a wedding caterer with one manager who writes everything in a register.
 ### `src/dispatch/`: choosing the rider
 - `service.ts` does the choosing, and accept and reject.
 - `queue.ts` is the bell. It also has the **sweeper**, a safety check every second: "is any order waiting longer than it should?" If a bell is missed, the sweeper catches it. *Why both?* The bell is fast, the sweeper is certain.
-- `batching.ts` is a bonus feature. If a rider is already going to a restaurant for one order and a second goes the same way, they get both, as long as the second customer's trip is at most 30% longer.
+- `batching.ts` is a bonus feature. If a rider is already going to a restaurant for one order and a second goes the same way, they get both, as long as the route is at most 30% longer and they are about as close as the nearest free rider.
 
 ### `src/riders/`: riders
 - `locations.ts` keeps the map. A rider silent for 60 seconds is taken off it.

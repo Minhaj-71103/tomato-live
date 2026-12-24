@@ -11,8 +11,9 @@ pool.on('error', (err) => console.error('postgres idle client error', err.messag
 /**
  * Runs fn in one transaction.
  *
- * Lock order everywhere: order row, then offer row, then rider row. Every transaction that
- * needs more than one of them follows it, which is why these paths cannot deadlock.
+ * Lock order everywhere: one order row, then its offer, then at most one rider row, always last.
+ * With a single rider per transaction, nobody can hold one rider while waiting for another,
+ * which is why these paths cannot deadlock.
  */
 export async function tx<T>(fn: (client: pg.PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
