@@ -85,17 +85,19 @@ Results on a 4-core machine:
 
 | Check | Result |
 |---|---|
-| Automated tests | 39 of 39 pass |
-| Black-box evaluation | 45 of 45 pass |
+| Automated tests | 40 of 40 pass |
+| Black-box evaluation | 47 of 47 pass |
 | 300 orders, 100 riders, 2 minutes | 300 delivered, 0 double assignments, 0 over capacity |
 | READY to offer visible to the rider | median 0.5 s, 95% within 1.7 s (riders poll once a second) |
 
-**Server size matters for speed, not for correctness.** The same 300-order test in a container limited to each size:
+On the live link (Render's free plan, 24 Dec 2026), the same test delivered 300 of 300 orders with 0 double assignments and 0 over capacity. READY to offer took a median of 0.8 s, 95% within 2.3 s.
+
+**Less processor time makes it slower, not wrong.** The same test in a local container held strictly to each size, on a slightly earlier build. The live free server did much better than the 0.1 CPU row, so read that row as a worst case:
 
 | Size | Orders completed | Double assignments | READY to offer, median |
 |---|---|---|---|
-| 0.1 CPU (Render free) | 299 after 220 seconds, when the run was stopped | 0 | 47 s |
-| 0.5 CPU (Render's smallest paid plan) | 300 after 163 seconds | 0 | 0.6 s |
+| 0.1 CPU | 299 after 220 seconds, when the run was stopped | 0 | 47 s |
+| 0.5 CPU | 300 after 163 seconds | 0 | 0.6 s |
 
 ## Live tracking
 

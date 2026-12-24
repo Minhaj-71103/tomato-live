@@ -124,7 +124,7 @@ Reasons: `ON_TIME, PAYMENT_PENDING, RESTAURANT_NOT_ACCEPTED, KITCHEN_SLOW, NO_RI
 Works only with env `EVAL_MODE=true`, otherwise 404. Returns 201 in the shape of the brief. Restaurants sit exactly at `near`. Riders start online, 300 m to 2 km away, and go offline after 60 seconds unless they ping. Customers get a saved location 1 to 4 km away. `rider_capacity` defaults to 2. Up to 1000 of each.
 
 ## Other
-`GET /health` checks Postgres and Redis. `GET /docs` is Swagger UI and `GET /docs/json` the OpenAPI document.
+`GET /health` says the service is up without touching the database. `GET /health/deep` checks Postgres and Redis. `GET /docs` is Swagger UI and `GET /docs/json` the OpenAPI document.
 
 ## Rate limits (bonus)
 Per signed-in user, per minute: support 30, orders 600, location 600, everything else 1200. Login and register: 30 per minute per IP (600 in eval mode, env `AUTH_RATE_PER_MINUTE`). Actor hook: 120 per minute per IP. Responses carry `RateLimit-Limit` and `RateLimit-Remaining`.

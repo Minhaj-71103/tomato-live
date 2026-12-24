@@ -103,6 +103,8 @@ They get `409 OFFER_EXPIRED`, and nothing changes. The check compares `expires_a
 
 **Lost jobs.** Each waiting order also stores `next_dispatch_at`. A sweeper picks up anything overdue every second. This covers a crash between the commit and the queue, a wiped Redis, and the free host going to sleep. Running a step twice is harmless, because it reads the current state under the lock and does only what is due.
 
+**Quiet times.** The sweeper reads the database only while an order is waiting and a rider is online, since otherwise no step could achieve anything. A quiet service therefore sends no queries, and a serverless Postgres can go to sleep. The first sweep after a start always runs, so work left by a crash is found. `GET /health` does not touch the database either; `GET /health/deep` does. With `PROCESS_ROLE=worker` the sweeper never pauses, because new orders are reported inside another process.
+
 **Batching.** Before going by distance, the worker checks for a rider already on the way to collect an order from the same place (within 300 m) whose drop is on the same route: the farther drop may be at most 30% longer than going there directly. Such a rider is asked first, but only if they are at most 500 m farther from the restaurant than the nearest free rider, so nobody waits long for the saving. `GET /api/riders/:id/route` shows the combined trip.
 
 ## Tracking and ETA

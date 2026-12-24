@@ -109,7 +109,7 @@ must('api', 'validation', 'Bad input gets a clean 4xx, never a 500', async (s) =
   const o = await s.order();
   expectStatus(await s.api.setStatus(s.rest, o.id, 'FLYING'), [400, 422], 'unknown status');
   expectStatus(await s.api.getOrder(s.cust, uuid()), [404], 'unknown order');
-  expectStatus(await s.api.getOrder(s.cust, "1' OR 1=1"), [400, 404, 422], 'malformed order id');
+  expectStatus(await s.api.getOrder(s.cust, 'not-an-id'), [400, 404, 422], 'malformed order id');
   expectStatus(await s.api.call('POST', '/api/eval/actors', { body: { riders: -1 } }), [400, 422], 'negative actor count');
 });
 

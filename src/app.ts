@@ -75,7 +75,10 @@ export async function buildApp(): Promise<App> {
   await app.register(swaggerUi, { routePrefix: '/docs', uiConfig: { persistAuthorization: true } });
 
   app.get('/', { schema: { hide: true } }, async (_req, reply) => reply.redirect('/docs'));
-  app.get('/health', { schema: { tags: ['Health'], summary: 'Are Postgres and Redis reachable?' } }, async (_req, reply) => {
+  // Hosts and uptime monitors call this every few seconds or minutes. It must not touch Postgres:
+  // a serverless database would then never sleep, and a free one would run out of hours.
+  app.get('/health', { schema: { tags: ['Health'], summary: 'Is the service up? Does not touch the database' } }, async () => ({ status: 'ok' }));
+  app.get('/health/deep', { schema: { tags: ['Health'], summary: 'Are Postgres and Redis reachable?' } }, async (_req, reply) => {
     const up = (p: Promise<unknown>) => p.then(() => 'up', () => 'down');
     const [postgres, redisState] = await Promise.all([up(pool.query('SELECT 1')), up(redis.ping())]);
     const ok = postgres === 'up' && redisState === 'up';

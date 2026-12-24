@@ -165,6 +165,11 @@ export async function claimDueOrders(): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
+export async function hasWaitingOrders(): Promise<boolean> {
+  const { rowCount } = await pool.query(`SELECT 1 FROM orders WHERE status = 'READY' AND rider_id IS NULL LIMIT 1`);
+  return rowCount === 1;
+}
+
 /** Locks the order, then reads the rider's offer. Someone else's offer looks like one that does not exist. */
 async function lockOffer(c: PoolClient, rider: Actor, rawOfferId: string) {
   const offerId = requireId(rawOfferId, 'Offer');

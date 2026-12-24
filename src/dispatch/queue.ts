@@ -3,12 +3,18 @@ import type { Redis } from 'ioredis';
 import { config } from '../core/config.js';
 import { queueConnection } from '../core/redis.js';
 import { sweepOffline } from '../riders/locations.js';
-import { claimDueOrders, dispatchStep } from './service.js';
+import { claimDueOrders, dispatchStep, hasWaitingOrders } from './service.js';
+import { Watch } from './watch.js';
 
 /*
  * The queue only says "look at this order now". What to do is decided from the database, so a lost,
  * late or repeated job is harmless: the sweeper finds anything overdue within a second or two.
+ *
+ * The sweeper reads the database only while there is something it could do (see watch.ts), so a
+ * quiet service lets a serverless Postgres go to sleep.
  */
+const watch = new Watch(config.role === 'all');
+
 const NAME = 'dispatch';
 const KEEP = { removeOnComplete: true, removeOnFail: 1000 } as const;
 
@@ -17,6 +23,7 @@ export const dispatchQueue = new Queue<{ orderId: string }>(NAME, { connection }
 dispatchQueue.on('error', (err) => console.error('dispatch queue error', err.message));
 
 async function add(orderId: string, delay = 0): Promise<void> {
+  watch.orderWaiting();
   try {
     await dispatchQueue.add('step', { orderId }, { ...KEEP, delay });
   } catch (err) {
@@ -50,10 +57,15 @@ export function startWorker(): { stop: () => Promise<void> } {
   worker.on('error', (err) => console.error('dispatch worker error', err.message));
   worker.on('failed', (job, err) => console.error('dispatch step failed', job?.data.orderId, err.message));
 
+  watch.orderWaiting(); // begin with a sweep: the last process may have died with work in hand
   const stopSweeper = every(1000, 'dispatch sweep', async () => {
+    if (!watch.awake) return;
     for (const id of await claimDueOrders()) await enqueueDispatch(id);
+    await watch.checkOrders(hasWaitingOrders);
   });
-  const stopOffline = every(5000, 'offline sweep', sweepOffline);
+  const stopOffline = every(2000, 'offline sweep', async () => {
+    watch.ridersOnline = (await sweepOffline()).online > 0;
+  });
 
   return {
     async stop() {

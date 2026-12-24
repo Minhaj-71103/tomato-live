@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { offsetPoint } from '../src/core/geo.js';
 import { pool } from '../src/core/db.js';
+import { startWorker } from '../src/dispatch/queue.js';
 import { dispatchStep } from '../src/dispatch/service.js';
 import {
   accept, actors, call, expectIntegrity, getOrder, offerFor, offersOf, ping, place, readyOrder, setStatus, sleep, somewhere, until, useServer, webhook, payment,
@@ -126,7 +127,26 @@ describe('dispatch under concurrency', () => {
     const { body } = await place(a.customers[0]!, a.restaurants[0]!);
     // READY written straight to the database: the same state a crash between commit and enqueue leaves.
     await pool.query(`UPDATE orders SET status = 'READY', payment_status = 'PAID', ready_at = now(), next_dispatch_at = now() WHERE id = $1`, [body.id]);
+    const worker = startWorker(); // a restarted process begins with a sweep
     await offerFor(a.riders[0]!, body.id);
+    await worker.stop();
+  });
+});
+
+describe('the sweeper sleeps only when there is nothing to do', () => {
+  it('wakes for an abandoned order when a rider appears, and expires on time after a quiet spell', async () => {
+    await pool.query(`UPDATE orders SET status = 'CANCELLED', next_dispatch_at = NULL WHERE status = 'READY' AND rider_id IS NULL`);
+    const near = somewhere();
+    const a = await actors(near, { riders: 2 });
+    await sleep(9000); // every rider silent for longer than the 6 s offline window plus a sweep
+    const id = await readyOrder(a.customers[0]!, a.restaurants[0]!);
+    await sleep(2000);
+
+    await ping(a.riders[0]!, near);
+    const old = await offerFor(a.riders[0]!, id, 5000);
+    await ping(a.riders[1]!, near);
+    await offerFor(a.riders[1]!, id, 6000);
+    expect((await accept(a.riders[0]!, old.offer_id)).body.error.code).toBe('OFFER_EXPIRED');
   });
 });
 

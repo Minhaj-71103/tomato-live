@@ -66,10 +66,10 @@ if #gone > 0 then
   redis.call('ZREM', KEYS[1], unpack(gone))
   redis.call('ZREM', KEYS[2], unpack(gone))
 end
-return gone`;
+return {gone, redis.call('ZCARD', KEYS[1])}`;
 
-export async function sweepOffline(): Promise<string[]> {
-  const gone = (await redis.eval(SWEEP, 2, SEEN, GEO, staleBefore())) as string[];
+export async function sweepOffline(): Promise<{ gone: string[]; online: number }> {
+  const [gone, online] = (await redis.eval(SWEEP, 2, SEEN, GEO, staleBefore())) as [string[], number];
   await Promise.all(gone.map((id) => publish(channels.rider(id), { type: 'offline' })));
-  return gone;
+  return { gone, online };
 }

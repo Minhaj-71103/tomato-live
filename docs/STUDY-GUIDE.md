@@ -64,7 +64,7 @@ The first version handed an order from rider A to rider B in one transaction, ho
 
 ### `src/dispatch/`: choosing the rider
 - `service.ts` does the choosing, and accept and reject.
-- `queue.ts` is the bell. It also has the **sweeper**, a safety check every second: "is any order waiting longer than it should?" If a bell is missed, the sweeper catches it. *Why both?* The bell is fast, the sweeper is certain.
+- `queue.ts` is the bell. It also has the **sweeper**, a safety check every second: "is any order waiting longer than it should?" If a bell is missed, the sweeper catches it. *Why both?* The bell is fast, the sweeper is certain. The sweeper rests when no order is waiting or no rider is online, so the free database can sleep (`watch.ts`).
 - `batching.ts` is a bonus feature. If a rider is already going to a restaurant for one order and a second goes the same way, they get both, as long as the route is at most 30% longer and they are about as close as the nearest free rider.
 
 ### `src/riders/`: riders
