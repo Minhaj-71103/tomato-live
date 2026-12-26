@@ -115,6 +115,6 @@ This project was built with heavy use of AI, and this log is meant to be accurat
 
 | Date | Tool | Used for | Human part |
 |---|---|---|---|
-| 24 Dec 2026 | Claude (Claude Code, Opus 5.6) | Chose the architecture; wrote the backend, tests, Docker setup and these documents. A second Claude session wrote the black-box tests and simulator in `scripts/` from the brief alone. | Kazi Sajjat supplied the brief and chose the hosting |
+| 24 Dec 2026 | Claude (Claude Code, Opus 5.6) | Chose the architecture; wrote the backend, tests, Docker setup and these documents. A second Claude session wrote the black-box tests and simulator in `scripts/` from the brief alone. | Minhajul Hossain received the brief from the company and owns the GitHub repo. Kazi Sajjat directed the AI work, chose the hosting and put the site live. |
 
 No AI runs inside the deployed product unless `ANTHROPIC_API_KEY` is set.
