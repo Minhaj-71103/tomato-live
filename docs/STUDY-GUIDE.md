@@ -119,3 +119,11 @@ Then try these without looking:
 2. Why is dispatch not done inside the restaurant's READY request? *(The restaurant would wait, and a crash midway would lose the work.)*
 3. Why does an open offer count towards capacity? *(Otherwise a rider with one free place could be offered three orders and accept all of them.)*
 4. What would you improve? *(Reassign when a rider vanishes after accepting, and use real road distances.)*
+
+## The screens (`public/`, `src/web/routes.ts`)
+
+- `main.js` picks a screen from the signed-in role and the address after `#`.
+- `api.js` sends requests with the token; `ui.js` builds elements safely and draws the order's progress line.
+- `customer.js`: the cart keeps one `Idempotency-Key` until the order succeeds, so a retry cannot order twice. Tracking uses `EventSource`.
+- `rider.js`: a Web Worker ticks every 5 seconds, because browsers slow ordinary timers in hidden tabs. Each tick sends one location ping.
+- `web/routes.ts`: "Pay" signs an event and calls the real webhook, so there is no shortcut around the signature check.

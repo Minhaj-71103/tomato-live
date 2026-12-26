@@ -1,8 +1,9 @@
 # Tomato Live
 
-Backend for a food delivery service: it takes orders, finds the nearest free rider within seconds, and lets the customer watch the rider move with a live ETA. There is no frontend; the API is the product, and `/docs` lets you try it from a browser.
+Backend for a food delivery service: it takes orders, finds the nearest free rider within seconds, and lets the customer watch the rider move with a live ETA. The API is the product; on top of it are simple screens for customers, restaurants, riders and ops, and `/docs` lets you try every endpoint.
 
-- **Live API:** https://tomato-live-82wn.onrender.com
+- **Live app:** https://tomato-live-82wn.onrender.com
+
 - **API docs:** https://tomato-live-82wn.onrender.com/docs
 - **How it works and why:** [ARCHITECTURE.md](ARCHITECTURE.md)
 - **Exact request and response rules:** [CONTRACT.md](CONTRACT.md)
@@ -10,13 +11,24 @@ Backend for a food delivery service: it takes orders, finds the nearest free rid
 
 > The live link runs on a free plan that sleeps after 15 quiet minutes. The first request then takes about a minute; everything after that is fast. Nothing is lost while it sleeps.
 
+## The screens
+
+| Sign in as | What you can do |
+|---|---|
+| Customer | Pick a restaurant, see dishes and prices, fill a cart, set the delivery point, place and pay, watch the rider and ETA, ask support |
+| Restaurant | Accept paid orders, mark food ready, edit the menu and prices |
+| Rider | Go online, accept or reject offers, mark picked up and delivered. The ride can be simulated or use GPS |
+| Admin | Late orders with reasons, double-assignment and capacity checks |
+
+To see a whole delivery, open the app in three tabs and use the demo buttons for customer, restaurant and rider (each tab keeps its own login). The "Pay" button uses a mock provider that signs an event on the server and sends it through the real webhook.
+
 ## Run it
 
 **With Docker** (starts the app, Postgres and Redis):
 
 ```bash
 docker compose up --build
-# open http://localhost:3000/docs
+# open http://localhost:3000
 ```
 
 **Without Docker** (needs Node 22 or newer, Postgres and Redis):
@@ -85,7 +97,7 @@ Results on a 4-core machine:
 
 | Check | Result |
 |---|---|
-| Automated tests | 40 of 40 pass |
+| Automated tests | 42 of 42 pass |
 | Black-box evaluation | 47 of 47 pass |
 | 300 orders, 100 riders, 2 minutes | 300 delivered, 0 double assignments, 0 over capacity |
 | READY to offer visible to the rider | median 0.5 s, 95% within 1.7 s (riders poll once a second) |
@@ -116,5 +128,6 @@ This project was built with heavy use of AI, and this log is meant to be accurat
 | Date | Tool | Used for | Human part |
 |---|---|---|---|
 | 24 Dec 2026 | Claude (Claude Code, Opus 5.6) | Chose the architecture; wrote the backend, tests, Docker setup and these documents. A second Claude session wrote the black-box tests and simulator in `scripts/` from the brief alone. | Minhajul Hossain received the brief from the company and owns the GitHub repo. Kazi Sajjat directed the AI work, chose the hosting and put the site live. |
+| 26 Dec 2026 | Claude (Sonnet 5.6) | Built the browser screens in `public/`, the mock "Pay" endpoint, two tests for them, and updated these documents. | Kazi Sajjat asked for the screens and directed the work. |
 
 No AI runs inside the deployed product unless `ANTHROPIC_API_KEY` is set.

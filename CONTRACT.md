@@ -109,6 +109,8 @@ Signature exactly as in the brief, over the **raw** body. Tolerance is 300 secon
 - Same event id, different body: 409. Bad, missing or old signature: 401. Amount differs from `total`: 422. Unknown order: 404.
 - `payment.failed` is supported. Other types: 200 with `"ignored": true`.
 
+`POST /api/payments/mock/pay` (demo only, env `MOCK_PAYMENTS`, follows `DEMO_ACCOUNTS`): the customer sends `{"order_id"}` for their own order. The server signs a `payment.succeeded` event and delivers it to the webhook above.
+
 ## AI support
 ### `POST /api/support/ask` [brief] (customer, or admin with `order_id`)
 Body `{"question": "where is my order?", "order_id"?: "<uuid>"}`. Without `order_id` it uses the customer's latest active order, else the latest order.

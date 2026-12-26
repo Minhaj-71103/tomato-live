@@ -136,3 +136,7 @@ Delay reasons for ops come from fixed rules over recorded timestamps: the stage 
 ## With more time
 
 Reassign when a rider vanishes after accepting, real road distances, surge-aware assignment, and metrics with alerts.
+
+## Browser screens
+
+`public/` holds plain HTML, CSS and JavaScript modules, served by the same app (`src/web/routes.ts`). There is no build step and no second deployment, and the screens use only the public API. Trade-off: no framework, which keeps every file readable but would become repetitive if the screens grew much. Live tracking uses the SSE stream; the kitchen, rider and ops screens poll every few seconds. Text is inserted as text nodes, never HTML. The token is kept in `sessionStorage`, per tab. Map tiles come from OpenStreetMap's public server, which is fine for a demo but not for heavy traffic.
