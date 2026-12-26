@@ -32,6 +32,8 @@ export const config = {
   webhookToleranceSeconds: 300,
   evalMode: flag('EVAL_MODE'),
   demoAccounts: flag('DEMO_ACCOUNTS'),
+  // The "Pay" button of the demo. A real deployment leaves both this and DEMO_ACCOUNTS off.
+  mockPayments: process.env.MOCK_PAYMENTS ? flag('MOCK_PAYMENTS') : flag('DEMO_ACCOUNTS'),
   rateLimitEnabled: process.env.RATE_LIMIT !== 'off',
   // Test scripts register many accounts from one address, so eval mode is roomier.
   authRatePerMinute: int('AUTH_RATE_PER_MINUTE', flag('EVAL_MODE') ? 600 : 30),

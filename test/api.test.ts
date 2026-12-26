@@ -299,3 +299,22 @@ describe('support and operations', () => {
     expect((await ask(1)).status).toBe(200);
   });
 });
+
+describe('web screens', () => {
+  it('serves the app and its assets from the same server', async () => {
+    for (const path of ['/', '/js/main.js', '/css/app.css', '/vendor/leaflet/leaflet.js', '/vendor/figtree/index.css']) {
+      expect((await fetch(base + path)).status, path).toBe(200);
+    }
+  });
+
+  it('pays through the signed webhook, once, and only for the owner', async () => {
+    const a = await actors(somewhere(), { customers: 2 });
+    const [owner, other] = a.customers;
+    const { body: order } = await place(owner!, a.restaurants[0]!);
+    const pay = (who = owner!) => call('POST', '/api/payments/mock/pay', who, { order_id: order.id });
+    expect((await pay(other!)).status).toBe(404);
+    expect((await pay()).body).toMatchObject({ received: true, duplicate: false });
+    expect((await pay()).body).toMatchObject({ duplicate: true });
+    expect((await getOrder(order.id, owner!)).payment_status).toBe('PAID');
+  });
+});

@@ -16,6 +16,7 @@ import { restaurantRoutes } from './restaurants/routes.js';
 import { riderRoutes } from './riders/routes.js';
 import { supportRoutes } from './support/routes.js';
 import { trackingRoutes } from './tracking/routes.js';
+import { webRoutes } from './web/routes.js';
 
 function create() {
   return Fastify({
@@ -74,7 +75,6 @@ export async function buildApp(): Promise<App> {
   });
   await app.register(swaggerUi, { routePrefix: '/docs', uiConfig: { persistAuthorization: true } });
 
-  app.get('/', { schema: { hide: true } }, async (_req, reply) => reply.redirect('/docs'));
   // Hosts and uptime monitors call this every few seconds or minutes. It must not touch Postgres:
   // a serverless database would then never sleep, and a free one would run out of hours.
   app.get('/health', { schema: { tags: ['Health'], summary: 'Is the service up? Does not touch the database' } }, async () => ({ status: 'ok' }));
@@ -93,6 +93,7 @@ export async function buildApp(): Promise<App> {
   await app.register(paymentRoutes);
   await app.register(supportRoutes);
   await app.register(opsRoutes);
+  await app.register(webRoutes);
   if (config.evalMode) await app.register(evalRoutes);
   return app;
 }

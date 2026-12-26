@@ -36,6 +36,11 @@ export function verifySignature(header: unknown, rawBody: Buffer, now = Date.now
   }
 }
 
+/** Builds the header a provider would send. Used by the demo "Pay" button. */
+export function signPayload(body: string, t = Math.floor(Date.now() / 1000)): string {
+  return `t=${t},v1=${createHmac('sha256', config.webhookSecret).update(`${t}.${body}`).digest('hex')}`;
+}
+
 export async function paymentRoutes(app: App) {
   // The signature covers the exact bytes sent, so this route takes the body unparsed.
   app.removeAllContentTypeParsers();
